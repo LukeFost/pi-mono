@@ -35,6 +35,7 @@ import { getLatestCompactionEntry, SUMMARY_PREFIX, SUMMARY_SUFFIX } from "../../
 import { loadSkills } from "../../core/skills.js";
 import { loadProjectContextFiles } from "../../core/system-prompt.js";
 import type { TruncationResult } from "../../core/tools/truncate.js";
+import { exportSessionToXml } from "../../core/export-xml.js";
 import { getChangelogPath, parseChangelog } from "../../utils/changelog.js";
 import { copyToClipboard } from "../../utils/clipboard.js";
 import { AssistantMessageComponent } from "./components/assistant-message.js";
@@ -154,7 +155,7 @@ export class InteractiveMode {
 		const slashCommands: SlashCommand[] = [
 			{ name: "thinking", description: "Select reasoning level (opens selector UI)" },
 			{ name: "model", description: "Select model (opens selector UI)" },
-			{ name: "export", description: "Export session to HTML file" },
+			{ name: "export", description: "Copy session XML to clipboard (or /export html [path] for HTML file)" },
 			{ name: "copy", description: "Copy last agent message to clipboard" },
 			{ name: "session", description: "Show session info and stats" },
 			{ name: "changelog", description: "Show changelog entries" },
@@ -1557,11 +1558,20 @@ export class InteractiveMode {
 
 	private handleExportCommand(text: string): void {
 		const parts = text.split(/\s+/);
-		const outputPath = parts.length > 1 ? parts[1] : undefined;
+		const format = parts.length > 1 ? parts[1] : "xml";
 
 		try {
-			const filePath = this.session.exportToHtml(outputPath);
-			this.showStatus(`Session exported to: ${filePath}`);
+			if (format === "html") {
+				// Legacy HTML file export
+				const outputPath = parts.length > 2 ? parts[2] : undefined;
+				const filePath = this.session.exportToHtml(outputPath);
+				this.showStatus(`Session exported to: ${filePath}`);
+			} else {
+				// Default: XML to clipboard
+				const xml = exportSessionToXml(this.session.sessionManager, this.session.state);
+				copyToClipboard(xml);
+				this.showStatus("Session XML copied to clipboard");
+			}
 		} catch (error: unknown) {
 			this.showError(`Failed to export session: ${error instanceof Error ? error.message : "Unknown error"}`);
 		}
