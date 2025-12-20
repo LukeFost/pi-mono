@@ -21,11 +21,14 @@ import { AssistantMessageEventStream } from "../utils/event-stream.js";
 import { sanitizeSurrogates } from "../utils/sanitize-unicode.js";
 import { convertMessages, convertTools, mapStopReasonString, mapToolChoice } from "./google-shared.js";
 
+import { ThinkingLevel } from "@google/genai";
+
 export interface GoogleGeminiCliOptions extends StreamOptions {
 	toolChoice?: "auto" | "none" | "any";
 	thinking?: {
 		enabled: boolean;
 		budgetTokens?: number;
+		level?: ThinkingLevel; // For Gemini 3 models
 	};
 	projectId?: string;
 }
@@ -424,7 +427,10 @@ function buildRequest(
 		generationConfig.thinkingConfig = {
 			includeThoughts: true,
 		};
-		if (options.thinking.budgetTokens !== undefined) {
+		// Gemini 3 models use thinkingLevel, older models use thinkingBudget
+		if (options.thinking.level !== undefined) {
+			generationConfig.thinkingConfig.thinkingLevel = options.thinking.level;
+		} else if (options.thinking.budgetTokens !== undefined) {
 			generationConfig.thinkingConfig.thinkingBudget = options.thinking.budgetTokens;
 		}
 	}
